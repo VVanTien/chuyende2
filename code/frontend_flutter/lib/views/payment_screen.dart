@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:frontend_flutter/utils/api_client.dart';
 
 enum PaymentMode { deposit, withdraw }
 
@@ -16,28 +17,48 @@ class _PaymentScreenState extends State<PaymentScreen> {
   final _noteController = TextEditingController();
   int _selectedMethodIndex = 0;
   bool _isLoading = false;
+  double _balance = 0.0;
+  bool _isLoadingBalance = true;
 
   bool get isDeposit => widget.mode == PaymentMode.deposit;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadBalance();
+  }
+
+  Future<void> _loadBalance() async {
+    try {
+      final res = await ApiClient().get('/user/dashboard');
+      setState(() {
+        _balance = (res.data['data']['balance'] as num?)?.toDouble() ?? 0.0;
+        _isLoadingBalance = false;
+      });
+    } catch (_) {
+      setState(() => _isLoadingBalance = false);
+    }
+  }
 
   // ── Mock payment methods ──────────────────────────────
   final List<Map<String, dynamic>> _methods = [
     {
       'icon': Icons.account_balance_outlined,
-      'label': 'Bank Transfer',
+      'label': 'Chuyển khoản ngân hàng',
       'detail': '•••• 4521',
       'color': Color(0xFF2563EB),
       'bg': Color(0xFFEFF6FF),
     },
     {
       'icon': Icons.credit_card,
-      'label': 'Credit Card',
+      'label': 'Thẻ tín dụng',
       'detail': 'Visa •••• 8832',
       'color': Color(0xFF7C3AED),
       'bg': Color(0xFFF5F3FF),
     },
     {
       'icon': Icons.account_balance_wallet_outlined,
-      'label': 'E-Wallet',
+      'label': 'Ví điện tử',
       'detail': 'PayPal',
       'color': Color(0xFF0284C7),
       'bg': Color(0xFFE0F2FE),
@@ -61,19 +82,49 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
   void _onConfirm() async {
     final raw = _amountController.text.replaceAll(RegExp(r'[^\d.]'), '');
-    if (raw.isEmpty || double.tryParse(raw) == null) {
+    final amount = double.tryParse(raw);
+    if (raw.isEmpty || amount == null || amount <= 0) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter a valid amount')),
+        const SnackBar(content: Text('Vui lòng nhập số tiền hợp lệ')),
+      );
+      return;
+    }
+
+    // Kiểm tra rút tiền vượt số dư
+    if (!isDeposit && amount > _balance) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+              'Số dư không đủ. Khả dụng: \$${_balance.toStringAsFixed(2)}'),
+          backgroundColor: Colors.red,
+        ),
       );
       return;
     }
 
     setState(() => _isLoading = true);
-    await Future.delayed(const Duration(seconds: 2));
-    if (!mounted) return;
-    setState(() => _isLoading = false);
-
-    _showSuccessSheet();
+    try {
+      final endpoint =
+          isDeposit ? '/transactions/deposit' : '/transactions/withdraw';
+      await ApiClient().post(endpoint, data: {
+        'amount': amount,
+        'note': _noteController.text.trim(),
+      });
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      _showSuccessSheet();
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoading = false);
+      String msg = e.toString();
+      try {
+        final dioErr = e as dynamic;
+        msg = dioErr.response?.data?['message'] ?? msg;
+      } catch (_) {}
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Lỗi: $msg'), backgroundColor: Colors.red),
+      );
+    }
   }
 
   void _showSuccessSheet() {
@@ -120,7 +171,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
             ),
             const SizedBox(height: 20),
             Text(
-              isDeposit ? 'Deposit Successful!' : 'Withdrawal Successful!',
+              isDeposit ? 'Nạp tiền thành công!' : 'Rút tiền thành công!',
               style: const TextStyle(
                 fontSize: 20,
                 fontWeight: FontWeight.w900,
@@ -130,8 +181,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
             const SizedBox(height: 8),
             Text(
               isDeposit
-                  ? 'Your funds will be available\nwithin 1–3 business days.'
-                  : 'Your withdrawal is being processed\nand will arrive within 1–3 business days.',
+                  ? 'Tiền của bạn sẽ có sẵn\ntrong vòng 1–3 ngày làm việc.'
+                  : 'Yêu cầu rút tiền đang được xử lý\nvà sẽ đến trong vòng 1–3 ngày làm việc.',
               textAlign: TextAlign.center,
               style: const TextStyle(
                 fontSize: 14,
@@ -153,7 +204,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
                   Text(
-                    isDeposit ? 'Amount Deposited' : 'Amount Withdrawn',
+                    isDeposit ? 'Số tiền đã nạp' : 'Số tiền đã rút',
                     style: const TextStyle(
                       fontSize: 13,
                       color: Color(0xFF6B7280),
@@ -179,7 +230,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   Navigator.pop(context); // close sheet
                   Navigator.pop(context); // back to wallet
                 },
-                child: const Text('Done'),
+                child: const Text('Hoàn tất'),
               ),
             ),
           ],
@@ -218,7 +269,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                   Expanded(
                     child: Center(
                       child: Text(
-                        isDeposit ? 'Deposit Funds' : 'Withdraw Funds',
+                        isDeposit ? 'Nạp tiền' : 'Rút tiền',
                         style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -275,8 +326,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                             children: [
                               Text(
                                 isDeposit
-                                    ? 'Available Cash'
-                                    : 'Cash Balance',
+                                    ? 'Tiền mặt khả dụng'
+                                    : 'Số dư tiền mặt',
                                 style: const TextStyle(
                                   fontSize: 12,
                                   color: Colors.white70,
@@ -284,14 +335,23 @@ class _PaymentScreenState extends State<PaymentScreen> {
                                 ),
                               ),
                               const SizedBox(height: 4),
-                              const Text(
-                                r'$12,400.00',
-                                style: TextStyle(
-                                  fontSize: 22,
-                                  fontWeight: FontWeight.w900,
-                                  color: Colors.white,
-                                ),
-                              ),
+                              _isLoadingBalance
+                                  ? const SizedBox(
+                                      width: 80,
+                                      height: 22,
+                                      child: LinearProgressIndicator(
+                                        color: Colors.white54,
+                                        backgroundColor: Colors.white24,
+                                      ),
+                                    )
+                                  : Text(
+                                      '\$${_balance.toStringAsFixed(2)}',
+                                      style: const TextStyle(
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w900,
+                                        color: Colors.white,
+                                      ),
+                                    ),
                             ],
                           ),
                           const Spacer(),
@@ -317,7 +377,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                     // ── Amount Input ──────────────────────────
                     const Text(
-                      'Enter Amount',
+                      'Nhập số tiền',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -427,7 +487,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                     // ── Payment Method ────────────────────────
                     const Text(
-                      'Payment Method',
+                      'Phương thức thanh toán',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -528,7 +588,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
 
                     // ── Note (optional) ───────────────────────
                     const Text(
-                      'Note (Optional)',
+                      'Ghi chú (Tùy chọn)',
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w700,
@@ -540,7 +600,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                       controller: _noteController,
                       maxLines: 2,
                       decoration: const InputDecoration(
-                        hintText: 'Add a note...',
+                        hintText: 'Thêm ghi chú...',
                         prefixIcon: Padding(
                           padding: EdgeInsets.only(left: 12, top: 14),
                           child: Icon(Icons.notes,
@@ -569,7 +629,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           SizedBox(width: 8),
                           Expanded(
                             child: Text(
-                              'Processing fee: Free. Funds arrive within 1–3 business days.',
+                              'Phí xử lý: Miễn phí. Tiền sẽ đến trong 1–3 ngày làm việc.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: Color(0xFF92400E),
@@ -610,8 +670,8 @@ class _PaymentScreenState extends State<PaymentScreen> {
                               )
                             : Text(
                                 isDeposit
-                                    ? 'Confirm Deposit'
-                                    : 'Confirm Withdrawal',
+                                    ? 'Xác nhận nạp tiền'
+                                    : 'Xác nhận rút tiền',
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
@@ -635,7 +695,7 @@ class _PaymentScreenState extends State<PaymentScreen> {
                           ),
                         ),
                         child: const Text(
-                          'Cancel',
+                          'Hủy',
                           style: TextStyle(
                             color: Color(0xFF374151),
                             fontWeight: FontWeight.w600,

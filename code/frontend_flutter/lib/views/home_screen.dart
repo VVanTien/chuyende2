@@ -1,93 +1,229 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:frontend_flutter/utils/api_client.dart';
+import 'package:frontend_flutter/utils/socket_service.dart';
 import 'package:frontend_flutter/views/add_transaction_screen.dart';
 import 'package:frontend_flutter/views/notification_screen.dart';
 import 'package:frontend_flutter/views/widget/custom_card.dart';
 import 'package:frontend_flutter/views/widget/custom_chart.dart';
+import 'package:frontend_flutter/views/portfolio_screen.dart';
+import 'package:frontend_flutter/views/history_screen.dart';
 
-class HomeScreen extends StatelessWidget {
+class HomeScreen extends StatefulWidget {
   final Function(int) navigateToPortfolio;
 
   const HomeScreen({super.key, required this.navigateToPortfolio});
 
   @override
+  State<HomeScreen> createState() => _HomeScreenState();
+}
+
+class _HomeScreenState extends State<HomeScreen> {
+  Map<String, dynamic>? _data;
+  bool _isLoading = true;
+
+  // Map symbol → {current_price, pnl_pct, pnl}
+  final Map<String, Map<String, dynamic>> _liveHoldings = {};
+
+  late void Function(List<PriceTick>) _priceListener;
+  final StreamController<double> _chartStreamController = StreamController<double>.broadcast();
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchDashboard();
+    _setupSocketListener();
+  }
+
+  Future<void> _fetchDashboard() async {
+    try {
+      final res = await ApiClient().get('/user/dashboard');
+      final data = res.data['data'] as Map<String, dynamic>;
+      setState(() {
+        _data = data;
+        _isLoading = false;
+        // Khởi tạo liveHoldings từ API
+        final holdings = data['holdings'] as List<dynamic>? ?? [];
+        for (final h in holdings) {
+          _liveHoldings[h['symbol'] as String] = Map<String, dynamic>.from(h);
+        }
+      });
+    } catch (_) {
+      setState(() => _isLoading = false);
+    }
+  }
+
+  void _setupSocketListener() {
+    _priceListener = (List<PriceTick> ticks) {
+      if (!mounted || _liveHoldings.isEmpty) return;
+      setState(() {
+        for (final tick in ticks) {
+          final holding = _liveHoldings[tick.symbol];
+          if (holding != null) {
+            final qty = (holding['quantity'] as num?)?.toDouble() ?? 0.0;
+            final avgCost = (holding['avg_price'] as num?)?.toDouble() ?? tick.currentPrice;
+            final newPnl = (tick.currentPrice - avgCost) * qty;
+            final newPnlPct = avgCost > 0
+                ? ((tick.currentPrice - avgCost) / avgCost * 100)
+                : 0.0;
+
+            _liveHoldings[tick.symbol] = {
+              ...holding,
+              'current_price': tick.currentPrice,
+              'pnl': double.parse(newPnl.toStringAsFixed(2)),
+              'pnl_pct': double.parse(newPnlPct.toStringAsFixed(2)),
+            };
+          }
+        }
+
+        // Tính lại tổng tài sản để cập nhật chart real-time
+        final dataBalance = (_data?['balance'] as num?)?.toDouble() ?? 0.0;
+        double liveTotalAssets = dataBalance;
+        for (final h in _liveHoldings.values) {
+          final price = (h['current_price'] as num?)?.toDouble() ?? 0.0;
+          final qty = (h['quantity'] as num?)?.toDouble() ?? 0.0;
+          liveTotalAssets += price * qty;
+        }
+
+        // Đẩy giá trị tổng tài sản mới vào chart stream
+        _chartStreamController.add(liveTotalAssets);
+      });
+    };
+    SocketService().onPriceUpdate(_priceListener);
+  }
+
+  @override
+  void dispose() {
+    SocketService().removeGlobalListener(_priceListener);
+    _chartStreamController.close();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFF8FAFC),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final data = _data ?? {};
+    final name = data['name'] ?? 'User';
+    final avatar = data['avatar'] as String?;
+
+    // Tính live total assets & PnL từ holdings đang cập nhật real-time
+    final holdings = _liveHoldings.values.toList();
+    double liveTotalAssets = (data['balance'] as num?)?.toDouble() ?? 0.0;
+    double liveUnrealizedPnl = 0.0;
+    for (final h in holdings) {
+      final price = (h['current_price'] as num?)?.toDouble() ?? 0.0;
+      final qty = (h['quantity'] as num?)?.toDouble() ?? 0.0;
+      liveTotalAssets += price * qty;
+      liveUnrealizedPnl += (h['pnl'] as num?)?.toDouble() ?? 0.0;
+    }
+    final invested = (data['invested'] as num?)?.toDouble() ?? 0.0;
+    final liveUnrealizedPct = invested > 0
+        ? (liveUnrealizedPnl / invested * 100)
+        : 0.0;
+
+    final isProfit = liveUnrealizedPnl >= 0;
+    final pnlSign = isProfit ? '+' : '';
+
+    final avatarUrl = (avatar != null && avatar.isNotEmpty)
+        ? (avatar.startsWith('http') ? avatar : '${ApiClient.baseUrl.replaceAll('/api', '')}$avatar')
+        : '';
+
     return Scaffold(
-      backgroundColor: const Color(0xFFF9FAFB),
+      backgroundColor: const Color(0xFFF8FAFC),
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Header ──────────────────────────────────────
-              Container(
-                color: Colors.white,
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                child: Row(
-                  children: [
-                    CircleAvatar(
-                      radius: 22,
-                      backgroundColor: const Color(0xFFE5E7EB),
-                      child: const Icon(Icons.person, color: Colors.grey, size: 24),
-                    ),
-                    const SizedBox(width: 12),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: const [
-                        Text(
-                          'Good morning,',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Color(0xFF9CA3AF),
-                            fontWeight: FontWeight.w500,
+        child: RefreshIndicator(
+          onRefresh: _fetchDashboard,
+          child: CustomScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            slivers: [
+              // ── Header ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          Container(
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(color: const Color(0xFFE2E8F0), width: 2),
+                            ),
+                            child: CircleAvatar(
+                              radius: 24,
+                              backgroundColor: const Color(0xFFF1F5F9),
+                              backgroundImage: avatarUrl.isNotEmpty ? NetworkImage(avatarUrl) : null,
+                              child: avatarUrl.isEmpty ? const Icon(Icons.person, color: Color(0xFF94A3B8)) : null,
+                            ),
                           ),
-                        ),
-                        Text(
-                          'Alex Morgan',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2937),
+                          const SizedBox(width: 12),
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              const Text(
+                                'Xin chào,',
+                                style: TextStyle(color: Color(0xFF64748B), fontSize: 13, fontWeight: FontWeight.w500),
+                              ),
+                              Text(
+                                name,
+                                style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
+                              ),
+                            ],
                           ),
-                        ),
-                      ],
-                    ),
-                    const Spacer(),
-                    Container(
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF9FAFB),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFF3F4F6)),
+                        ],
                       ),
-                      child: IconButton(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => const NotificationScreen(),
+                      Row(
+                        children: [
+                          if (SocketService().isConnected)
+                            Container(
+                              width: 8, height: 8,
+                              margin: const EdgeInsets.only(right: 12),
+                              decoration: const BoxDecoration(color: Color(0xFF10B981), shape: BoxShape.circle),
+                            ),
+                          InkWell(
+                            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const NotificationScreen())),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                shape: BoxShape.circle,
+                                border: Border.all(color: const Color(0xFFE2E8F0)),
+                                boxShadow: [BoxShadow(color: Colors.black.withOpacity(0.02), blurRadius: 4, offset: const Offset(0, 2))],
+                              ),
+                              child: const Icon(Icons.notifications_none_rounded, color: Color(0xFF334155), size: 22),
+                            ),
                           ),
-                        ),
-                        icon: const Icon(Icons.notifications_outlined,
-                            color: Color(0xFF374151), size: 22),
+                        ],
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
-              const SizedBox(height: 16),
-
-              // ── Portfolio Value Card ─────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
+              // ── Portfolio Hero Card ──
+              SliverToBoxAdapter(
                 child: Container(
-                  width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+                  margin: const EdgeInsets.symmetric(horizontal: 20),
+                  padding: const EdgeInsets.all(24),
                   decoration: BoxDecoration(
                     color: Colors.white,
-                    borderRadius: BorderRadius.circular(20),
+                    borderRadius: BorderRadius.circular(32),
                     boxShadow: [
                       BoxShadow(
-                        color: Colors.black.withOpacity(0.05),
-                        blurRadius: 12,
+                        color: Colors.black.withOpacity(0.04),
+                        blurRadius: 24,
+                        offset: const Offset(0, 12),
+                      ),
+                      BoxShadow(
+                        color: Colors.black.withOpacity(0.02),
+                        blurRadius: 8,
                         offset: const Offset(0, 4),
                       ),
                     ],
@@ -96,171 +232,162 @@ class HomeScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Total Portfolio Value',
-                        style: TextStyle(
-                          fontSize: 13,
-                          color: Color(0xFF9CA3AF),
-                          fontWeight: FontWeight.w500,
-                        ),
+                        'Tổng Giá Trị Danh Mục',
+                        style: TextStyle(color: Color(0xFF64748B), fontSize: 14, fontWeight: FontWeight.w600),
                       ),
-                      const SizedBox(height: 6),
-                      const Text(
-                        r'$24,500.00',
-                        style: TextStyle(
-                          fontSize: 32,
-                          fontWeight: FontWeight.w900,
-                          color: Color(0xFF111827),
+                      const SizedBox(height: 8),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 300),
+                        child: Text(
+                          '\$${liveTotalAssets.toStringAsFixed(2)}',
+                          key: ValueKey(liveTotalAssets.toStringAsFixed(2)),
+                          style: const TextStyle(color: Color(0xFF0F172A), fontSize: 36, fontWeight: FontWeight.w900, letterSpacing: -1),
                         ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: const [
-                          Icon(Icons.call_made, color: Color(0xFF10B981), size: 16),
-                          SizedBox(width: 4),
-                          Text(
-                            r'+$1,240.50 (5.2%)',
-                            style: TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold,
-                              color: Color(0xFF10B981),
-                            ),
-                          ),
-                        ],
                       ),
                       const SizedBox(height: 16),
-                      const CustomChart(),
+                      Row(
+                        children: [
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                            decoration: BoxDecoration(
+                              color: isProfit ? const Color(0xFF10B981).withOpacity(0.15) : const Color(0xFFEF4444).withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(isProfit ? Icons.trending_up_rounded : Icons.trending_down_rounded, color: isProfit ? const Color(0xFF10B981) : const Color(0xFFEF4444), size: 16),
+                                const SizedBox(width: 6),
+                                Text(
+                                  '$pnlSign\$${liveUnrealizedPnl.toStringAsFixed(2)} ($pnlSign${liveUnrealizedPct.toStringAsFixed(2)}%)',
+                                  style: TextStyle(color: isProfit ? const Color(0xFF10B981) : const Color(0xFFEF4444), fontWeight: FontWeight.w700, fontSize: 13),
+                                ),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          const Text('Hôm nay', style: TextStyle(color: Color(0xFF94A3B8), fontSize: 12, fontWeight: FontWeight.w500)),
+                        ],
+                      ),
+                      const SizedBox(height: 24),
+                      SizedBox(
+                        height: 140,
+                        child: CustomChart(isPortfolio: true, livePriceStream: _chartStreamController.stream, isDark: false),
+                      ),
                     ],
                   ),
                 ),
               ),
 
-              const SizedBox(height: 16),
-
-              // ── Action Buttons ───────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                              builder: (context) => const AddTransactionScreen()),
-                        ),
-                        icon: const Icon(Icons.add, size: 20),
-                        label: const Text('Add'),
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        onPressed: () => navigateToPortfolio(1),
-                        icon: Icon(Icons.pie_chart_rounded,
-                            color: Theme.of(context).primaryColor, size: 20),
-                        label: Text(
-                          'Portfolio',
-                          style: TextStyle(
-                            color: Theme.of(context).primaryColor,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          backgroundColor: const Color(0xFFEFF6FF),
-                          side: BorderSide(color: const Color(0xFFBFDBFE)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
+              // ── Quick Actions ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 8),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      _buildQuickAction(context, icon: Icons.add_rounded, label: 'Giao dịch', color: const Color(0xFF2563EB), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const AddTransactionScreen()))),
+                      _buildQuickAction(context, icon: Icons.pie_chart_rounded, label: 'Danh mục', color: const Color(0xFF8B5CF6), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PortfolioScreen()))),
+                      _buildQuickAction(context, icon: Icons.explore_rounded, label: 'Khám phá', color: const Color(0xFFF59E0B), onTap: () => widget.navigateToPortfolio(2)),
+                      _buildQuickAction(context, icon: Icons.history_rounded, label: 'Lịch sử', color: const Color(0xFF10B981), onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const HistoryScreen()))),
+                    ],
+                  ),
                 ),
               ),
 
-              const SizedBox(height: 24),
-
-              // ── Top Assets Header ────────────────────────────
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    const Text(
-                      'Top Assets',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                        color: Color(0xFF1F2937),
+              // ── My Holdings Header ──
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 24, 20, 16),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      const Text(
+                        'Danh mục của tôi',
+                        style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: Color(0xFF0F172A)),
                       ),
-                    ),
-                    GestureDetector(
-                      onTap: () {},
-                      child: Text(
-                        'See All',
-                        style: TextStyle(
-                          color: Theme.of(context).primaryColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: 14,
+                      InkWell(
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PortfolioScreen())),
+                        child: Text(
+                          'Xem tất cả',
+                          style: TextStyle(color: Theme.of(context).primaryColor, fontWeight: FontWeight.w700, fontSize: 14),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
 
-              const SizedBox(height: 8),
+              // ── Holdings List ──
+              if (holdings.isEmpty)
+                const SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.all(40),
+                    child: Center(
+                      child: Text("Bạn chưa sở hữu tài sản nào.", style: TextStyle(color: Color(0xFF94A3B8), fontSize: 15)),
+                    ),
+                  ),
+                )
+              else
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  sliver: SliverList(
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        final h = holdings[index];
+                        final pnl = (h['pnl'] as num?)?.toDouble() ?? 0.0;
+                        final pnlPct = (h['pnl_pct'] as num?)?.toDouble() ?? 0.0;
+                        final price = (h['current_price'] as num?)?.toDouble() ?? 0.0;
+                        final isPos = pnl >= 0;
+                        final sign = isPos ? '+' : '';
+                        final symbol = h['symbol'] as String? ?? '';
 
-              // ── Assets List ──────────────────────────────────
-              const CustomCard(
-                isHaveBottom: false,
-                initials: 'AP',
-                title: 'AAPL',
-                subtitle: 'Apple Inc.',
-                price: r'$150.25',
-                profit: '+1.2%',
-                isPositive: true,
-              ),
-              const CustomCard(
-                isHaveBottom: false,
-                initials: 'MS',
-                title: 'MSFT',
-                subtitle: 'Microsoft',
-                price: r'$280.40',
-                profit: '+0.8%',
-                isPositive: true,
-              ),
-              const CustomCard(
-                isHaveBottom: false,
-                initials: 'NV',
-                title: 'NVDA',
-                subtitle: 'NVIDIA Corp',
-                price: r'$450.20',
-                profit: '+2.4%',
-                isPositive: true,
-              ),
-              const CustomCard(
-                isHaveBottom: false,
-                initials: 'GO',
-                title: 'GOOGL',
-                subtitle: 'Alphabet Inc.',
-                price: r'$135.80',
-                profit: '+0.5%',
-                isPositive: true,
-              ),
+                        return CustomCard(
+                          key: ValueKey('$symbol-${price.toStringAsFixed(2)}'),
+                          isHaveBottom: false,
+                          initials: symbol.length >= 2 ? symbol.substring(0, 2) : symbol,
+                          title: symbol,
+                          subtitle: h['name'] as String? ?? '',
+                          price: '\$${price.toStringAsFixed(2)}',
+                          profit: '$sign${pnlPct.toStringAsFixed(2)}%',
+                          isPositive: isPos,
+                        );
+                      },
+                      childCount: holdings.length > 5 ? 5 : holdings.length,
+                    ),
+                  ),
+                ),
 
-              const SizedBox(height: 24),
+              const SliverToBoxAdapter(child: SizedBox(height: 32)),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildQuickAction(BuildContext context, {required IconData icon, required String label, required Color color, required VoidCallback onTap}) {
+    return Column(
+      children: [
+        InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Container(
+            width: 60,
+            height: 60,
+            decoration: BoxDecoration(
+              color: color.withOpacity(0.1),
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Icon(icon, color: color, size: 28),
+          ),
+        ),
+        const SizedBox(height: 8),
+        Text(
+          label,
+          style: const TextStyle(color: Color(0xFF475569), fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ],
     );
   }
 }

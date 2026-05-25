@@ -11,6 +11,7 @@ class CustomCard extends StatelessWidget {
   final bool isPositive;
   final String? avgCost;
   final String? current;
+  final VoidCallback? onTap;
 
   const CustomCard({
     super.key,
@@ -23,15 +24,18 @@ class CustomCard extends StatelessWidget {
     this.isPositive = true,
     this.avgCost,
     this.current,
+    this.onTap,
   });
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (context) => const AssetDetailScreen()),
-      ),
+      onTap: onTap ??
+          () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                    builder: (context) => AssetDetailScreen(symbol: title)),
+              ),
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 6, horizontal: 16),
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -64,8 +68,8 @@ class CustomCard extends StatelessWidget {
                   child: Text(
                     initials,
                     style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      fontSize: 13,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
                       color: Color(0xFF2563EB),
                     ),
                   ),
@@ -104,19 +108,24 @@ class CustomCard extends StatelessWidget {
                       price,
                       style: const TextStyle(
                         fontSize: 16,
-                        fontWeight: FontWeight.bold,
+                        fontWeight: FontWeight.w800,
                         color: Color(0xFF1F2937),
                       ),
                     ),
-                    const SizedBox(height: 2),
-                    Text(
-                      profit,
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: isPositive
-                            ? const Color(0xFF10B981)
-                            : const Color(0xFFEF4444),
+                    const SizedBox(height: 4),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                      decoration: BoxDecoration(
+                        color: (isPositive ? const Color(0xFF10B981) : const Color(0xFFEF4444)).withOpacity(0.1),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        profit,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                          color: isPositive ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                        ),
                       ),
                     ),
                   ],

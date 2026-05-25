@@ -1,52 +1,164 @@
 import 'package:flutter/material.dart';
+import 'package:frontend_flutter/utils/api_client.dart';
+import 'package:frontend_flutter/utils/socket_service.dart';
 import 'package:frontend_flutter/views/history_screen.dart';
 import 'package:frontend_flutter/views/payment_screen.dart';
 
 import 'notification_screen.dart';
 
-class WalletScreen extends StatelessWidget {
+class WalletScreen extends StatefulWidget {
   const WalletScreen({super.key});
 
-  static const List<Map<String, dynamic>> _activities = [
-    {
-      'icon': Icons.download_rounded,
-      'iconColor': Color(0xFF10B981),
-      'iconBg': Color(0xFFD1FAE5),
-      'title': 'Fund Deposit',
-      'date': 'Oct 24, 2023 • 10:30 AM',
-      'amount': r'+$2,500.00',
-      'isPositive': true,
-      'status': 'COMPLETED',
-    },
-    {
-      'icon': Icons.upload_rounded,
-      'iconColor': Color(0xFFEF4444),
-      'iconBg': Color(0xFFFEE2E2),
-      'title': 'Withdrawal',
-      'date': 'Oct 22, 2023 • 03:15 PM',
-      'amount': r'-$800.00',
-      'isPositive': false,
-      'status': 'COMPLETED',
-    },
-    {
-      'icon': Icons.download_rounded,
-      'iconColor': Color(0xFF10B981),
-      'iconBg': Color(0xFFD1FAE5),
-      'title': 'Fund Deposit',
-      'date': 'Oct 20, 2023 • 09:00 AM',
-      'amount': r'+$1,200.00',
-      'isPositive': true,
-      'status': 'COMPLETED',
-    },
-  ];
+  @override
+  State<WalletScreen> createState() => _WalletScreenState();
+}
+
+class _WalletScreenState extends State<WalletScreen> {
+  Map<String, dynamic>? _dashboard;
+  List<dynamic> _transactions = [];
+  bool _isLoading = true;
+
+  // Live: tổng tài sản cập nhật theo giá socket
+  double _liveTotalAssets = 0;
+  double _liveUnrealizedPnl = 0;
+
+  late void Function(List<PriceTick>) _priceListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _fetchData();
+    _priceListener = (List<PriceTick> ticks) {
+      if (!mounted || _dashboard == null) return;
+      // Tạm cập nhật holdings trong dashboard nếu có
+      final holdings = _dashboard!['holdings'] as List<dynamic>? ?? [];
+      double totalAssets = (_dashboard!['balance'] as num?)?.toDouble() ?? 0;
+      double pnl = 0;
+      for (final h in holdings) {
+        final symbol = h['symbol'] as String? ?? '';
+        final tick = ticks.firstWhere(
+          (t) => t.symbol == symbol,
+          orElse: () => PriceTick(
+            symbol: symbol,
+            currentPrice: (h['current_price'] as num?)?.toDouble() ?? 0,
+            changePercent: 0,
+          ),
+        );
+        final qty = (h['quantity'] as num?)?.toDouble() ?? 0;
+        final avgCost = (h['avg_cost'] as num?)?.toDouble() ?? tick.currentPrice;
+        totalAssets += tick.currentPrice * qty;
+        pnl += (tick.currentPrice - avgCost) * qty;
+      }
+      setState(() {
+        _liveTotalAssets = totalAssets;
+        _liveUnrealizedPnl = pnl;
+      });
+    };
+    SocketService().onPriceUpdate(_priceListener);
+  }
+
+  @override
+  void dispose() {
+    SocketService().removeGlobalListener(_priceListener);
+    super.dispose();
+  }
+
+  Future<void> _fetchData() async {
+    try {
+      final dashboardRes = await ApiClient().get('/user/dashboard');
+      final txRes = await ApiClient().get('/transactions');
+      final dashboard = dashboardRes.data['data'] as Map<String, dynamic>;
+      setState(() {
+        _dashboard = dashboard;
+        _transactions = txRes.data['data'] as List<dynamic>? ?? [];
+        _liveTotalAssets = (dashboard['total_assets'] as num?)?.toDouble() ?? 0;
+        _liveUnrealizedPnl = (dashboard['unrealized_pnl'] as num?)?.toDouble() ?? 0;
+        _isLoading = false;
+      });
+    } catch (_) {
+      setState(() => _isLoading = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(
+        backgroundColor: Color(0xFFF9FAFB),
+        body: Center(child: CircularProgressIndicator()),
+      );
+    }
+
+    final dashboard = _dashboard ?? {};
+    final pnlPct = dashboard['unrealized_pct']?.toStringAsFixed(2) ?? '0.00';
+    final balance = dashboard['balance']?.toStringAsFixed(2) ?? '0.00';
+    final invested = dashboard['invested']?.toStringAsFixed(2) ?? '0.00';
+    final totalAssets = _liveTotalAssets.toStringAsFixed(2);
+    final pnl = _liveUnrealizedPnl.toStringAsFixed(2);
+
+    final isProfit = _liveUnrealizedPnl >= 0;
+    final pnlSign = isProfit ? '+' : '';
+
+    // Lấy 3 giao dịch gần nhất
+    final recentTxs = _transactions.take(3).map((item) {
+      final type = (item['type'] as String?)?.toUpperCase() ?? '';
+      final amount = (item['total_amount'] as num?)?.toDouble() ?? 0.0;
+      final assetSymbol = item['asset_symbol'] ?? '';
+      final date = DateTime.parse(item['createdAt']).toLocal();
+      final dateStr = "${date.month}/${date.day}/${date.year} • ${date.hour}:${date.minute.toString().padLeft(2, '0')}";
+
+      bool isPos = false;
+      String title = '';
+      IconData icon = Icons.receipt;
+      Color iconColor = Colors.grey;
+      Color iconBg = Colors.grey.shade200;
+
+      if (type == 'DEPOSIT') {
+        title = 'Nạp tiền';
+        isPos = true;
+        icon = Icons.download_rounded;
+        iconColor = const Color(0xFF10B981);
+        iconBg = const Color(0xFFD1FAE5);
+      } else if (type == 'WITHDRAW') {
+        title = 'Rút tiền';
+        isPos = false;
+        icon = Icons.upload_rounded;
+        iconColor = const Color(0xFFEF4444);
+        iconBg = const Color(0xFFFEE2E2);
+      } else if (type == 'BUY') {
+        title = 'Mua $assetSymbol';
+        isPos = false;
+        icon = Icons.shopping_cart_outlined;
+        iconColor = const Color(0xFF2563EB);
+        iconBg = const Color(0xFFEFF6FF);
+      } else {
+        title = 'Bán $assetSymbol';
+        isPos = true;
+        icon = Icons.trending_up;
+        iconColor = const Color(0xFF10B981);
+        iconBg = const Color(0xFFD1FAE5);
+      }
+
+      return {
+        'icon': icon,
+        'iconColor': iconColor,
+        'iconBg': iconBg,
+        'title': title,
+        'date': dateStr,
+        'amount': '${isPos ? '+' : '-'}\$${amount.toStringAsFixed(2)}',
+        'isPositive': isPos,
+        'status': item['status']?.toString().toUpperCase() ?? 'PENDING',
+      };
+    }).toList();
+
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       body: SafeArea(
-        child: SingleChildScrollView(
-          child: Column(
+        child: RefreshIndicator(
+          onRefresh: _fetchData,
+          child: SingleChildScrollView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               // ── App Bar ────────────────────────────────────
@@ -72,7 +184,7 @@ class WalletScreen extends StatelessWidget {
                     const Expanded(
                       child: Center(
                         child: Text(
-                          'My Wallet',
+                          'Ví của tôi',
                           style: TextStyle(
                             fontSize: 17,
                             fontWeight: FontWeight.w800,
@@ -112,7 +224,7 @@ class WalletScreen extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFF2563EB).withOpacity(0.35),
+                        color: const Color(0xFF2563EB).withValues(alpha: 0.35),
                         blurRadius: 16,
                         offset: const Offset(0, 6),
                       ),
@@ -122,7 +234,7 @@ class WalletScreen extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'Total Portfolio Value',
+                        'Tổng Giá Trị Danh Mục',
                         style: TextStyle(
                           fontSize: 13,
                           color: Colors.white70,
@@ -130,9 +242,9 @@ class WalletScreen extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 6),
-                      const Text(
-                        r'$42,850.00',
-                        style: TextStyle(
+                      Text(
+                        '\$$totalAssets',
+                        style: const TextStyle(
                           fontSize: 32,
                           fontWeight: FontWeight.w900,
                           color: Colors.white,
@@ -141,21 +253,21 @@ class WalletScreen extends StatelessWidget {
                       const SizedBox(height: 4),
                       // Profit/Loss row
                       Row(
-                        children: const [
-                          Icon(Icons.call_made,
-                              color: Color(0xFF6EE7B7), size: 14),
-                          SizedBox(width: 4),
+                        children: [
+                          Icon(isProfit ? Icons.call_made : Icons.call_received,
+                              color: isProfit ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5), size: 14),
+                          const SizedBox(width: 4),
                           Text(
-                            r'+$1,240.50  (+2.98%)',
+                            '$pnlSign\$$pnl  ($pnlSign$pnlPct%)',
                             style: TextStyle(
                               fontSize: 13,
                               fontWeight: FontWeight.w600,
-                              color: Color(0xFF6EE7B7),
+                              color: isProfit ? const Color(0xFF6EE7B7) : const Color(0xFFFCA5A5),
                             ),
                           ),
-                          SizedBox(width: 8),
-                          Text(
-                            'Today',
+                          const SizedBox(width: 8),
+                          const Text(
+                            'Chưa thực hiện',
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.white38,
@@ -170,19 +282,19 @@ class WalletScreen extends StatelessWidget {
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
-                                Text(
-                                  'Cash Balance',
+                              children: [
+                                const Text(
+                                  'Số dư tiền mặt',
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: Colors.white60,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                SizedBox(height: 4),
+                                const SizedBox(height: 4),
                                 Text(
-                                  r'$12,400.00',
-                                  style: TextStyle(
+                                  '\$$balance',
+                                  style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
@@ -199,19 +311,19 @@ class WalletScreen extends StatelessWidget {
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
-                              children: const [
-                                Text(
-                                  'Invested Amount',
+                              children: [
+                                const Text(
+                                  'Đang đầu tư',
                                   style: TextStyle(
                                     fontSize: 11,
                                     color: Colors.white60,
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
-                                SizedBox(height: 4),
+                                const SizedBox(height: 4),
                                 Text(
-                                  r'$30,450.00',
-                                  style: TextStyle(
+                                  '\$$invested',
+                                  style: const TextStyle(
                                     fontSize: 16,
                                     fontWeight: FontWeight.bold,
                                     color: Colors.white,
@@ -245,7 +357,7 @@ class WalletScreen extends StatelessWidget {
                           ),
                         ),
                         icon: const Icon(Icons.add_circle_outline, size: 18),
-                        label: const Text('Deposit'),
+                        label: const Text('Nạp tiền'),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -265,7 +377,7 @@ class WalletScreen extends StatelessWidget {
                           color: Color(0xFF374151),
                         ),
                         label: const Text(
-                          'Withdraw',
+                          'Rút tiền',
                           style: TextStyle(
                             color: Color(0xFF374151),
                             fontWeight: FontWeight.w600,
@@ -294,7 +406,7 @@ class WalletScreen extends StatelessWidget {
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     const Text(
-                      'Recent Activity',
+                      'Hoạt động gần đây',
                       style: TextStyle(
                         fontSize: 18,
                         fontWeight: FontWeight.bold,
@@ -308,7 +420,7 @@ class WalletScreen extends StatelessWidget {
                             builder: (context) => const HistoryScreen()),
                       ),
                       child: const Text(
-                        'See All',
+                        'Xem tất cả',
                         style: TextStyle(
                           fontSize: 14,
                           fontWeight: FontWeight.w600,
@@ -323,14 +435,18 @@ class WalletScreen extends StatelessWidget {
               const SizedBox(height: 8),
 
               // ── Activity List ──────────────────────────────
-              ...List.generate(_activities.length, (i) {
-                final item = _activities[i];
-                return _buildActivityItem(item);
-              }),
+              if (recentTxs.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.all(20.0),
+                  child: Center(child: Text("Không có hoạt động gần đây.")),
+                )
+              else
+                ...recentTxs.map((item) => _buildActivityItem(item)),
 
               const SizedBox(height: 24),
             ],
           ),
+        ),
         ),
       ),
     );
@@ -346,7 +462,7 @@ class WalletScreen extends StatelessWidget {
         border: Border.all(color: const Color(0xFFF3F4F6)),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.03),
+            color: Colors.black.withValues(alpha: 0.03),
             blurRadius: 6,
             offset: const Offset(0, 2),
           ),
@@ -410,7 +526,7 @@ class WalletScreen extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
-                  'COMPLETED',
+                  'HOÀN THÀNH',
                   style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.bold,

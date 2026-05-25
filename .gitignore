@@ -1,0 +1,126 @@
+# ============================================================
+#  Finova – .gitignore
+#  Covers: Node.js/TypeScript backend + Flutter/Dart frontend
+# ============================================================
+
+# ────────────────────────────────────────────────────────────
+# OS / Editor artifacts
+# ────────────────────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*.bak
+.history/
+.atom/
+
+# IntelliJ / Android Studio / VS Code
+.idea/
+*.iml
+*.ipr
+*.iws
+.vscode/
+*.code-workspace
+
+# ────────────────────────────────────────────────────────────
+# Node.js – Backend (code/backend_nodejs)
+# ────────────────────────────────────────────────────────────
+
+# Dependencies (very large, restored via npm install)
+code/backend_nodejs/node_modules/
+
+# Environment & secrets
+code/backend_nodejs/.env
+code/backend_nodejs/.env.*
+!code/backend_nodejs/.env.example
+
+# TypeScript compiled output
+code/backend_nodejs/dist/
+code/backend_nodejs/build/
+
+# Logs
+code/backend_nodejs/logs/
+code/backend_nodejs/*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Runtime / coverage
+code/backend_nodejs/coverage/
+code/backend_nodejs/.nyc_output/
+
+# Package lock (optional – keep if you want reproducible installs)
+# code/backend_nodejs/package-lock.json
+
+# ────────────────────────────────────────────────────────────
+# Flutter – Frontend (code/frontend_flutter)
+# ────────────────────────────────────────────────────────────
+
+# Build outputs (very large)
+code/frontend_flutter/build/
+
+# Dart/Pub tool cache
+code/frontend_flutter/.dart_tool/
+code/frontend_flutter/.pub-cache/
+code/frontend_flutter/.pub/
+
+# Flutter plugin lists (auto-generated)
+code/frontend_flutter/.flutter-plugins
+code/frontend_flutter/.flutter-plugins-dependencies
+
+# IntelliJ module file
+code/frontend_flutter/*.iml
+
+# iOS build artifacts
+code/frontend_flutter/ios/Pods/
+code/frontend_flutter/ios/.symlinks/
+code/frontend_flutter/ios/Flutter/Flutter.framework/
+code/frontend_flutter/ios/Flutter/Flutter.podspec
+code/frontend_flutter/ios/Flutter/.last_build_id
+code/frontend_flutter/ios/build/
+
+# Android build artifacts
+code/frontend_flutter/android/.gradle/
+code/frontend_flutter/android/local.properties
+code/frontend_flutter/android/captures/
+code/frontend_flutter/android/app/debug/
+code/frontend_flutter/android/app/profile/
+code/frontend_flutter/android/app/release/
+code/frontend_flutter/android/GeneratedPluginRegistrant.java
+
+# macOS / Linux / Windows desktop build
+code/frontend_flutter/macos/Pods/
+code/frontend_flutter/macos/.symlinks/
+code/frontend_flutter/linux/flutter/generated_plugin_registrant.cc
+code/frontend_flutter/linux/flutter/generated_plugin_registrant.h
+code/frontend_flutter/linux/flutter/generated_plugins.cmake
+code/frontend_flutter/windows/flutter/generated_plugin_registrant.cc
+code/frontend_flutter/windows/flutter/generated_plugin_registrant.h
+code/frontend_flutter/windows/flutter/generated_plugins.cmake
+
+# Generated Dart code (e.g. from build_runner / json_serializable / freezed)
+code/frontend_flutter/**/*.g.dart
+code/frontend_flutter/**/*.freezed.dart
+code/frontend_flutter/**/*.gr.dart
+
+# Coverage
+code/frontend_flutter/coverage/
+
+# Symbolication / Obfuscation maps
+code/frontend_flutter/app.*.symbols
+code/frontend_flutter/app.*.map.json
+
+# Dart doc
+code/frontend_flutter/**/doc/api/
+
+# ────────────────────────────────────────────────────────────
+# Miscellaneous
+# ────────────────────────────────────────────────────────────
+*.class
+*.pyc
+*.log
+.buildlog/
+.build/
+.svn/
+.swiftpm/
+migrate_working_dir/

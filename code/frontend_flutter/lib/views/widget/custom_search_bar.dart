@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../utils/app_textstyles.dart';
 
 class CustomSearchBar extends StatelessWidget {
   const CustomSearchBar({super.key});
@@ -10,10 +9,10 @@ class CustomSearchBar extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.all(16),
       child: TextField(
-        style: AppTextStyles.withColor(AppTextStyles.buttonMedium, Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black),
+        style: TextStyle(fontSize: 15, color: Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black),
         decoration: InputDecoration(
           hintText: "Search",
-          hintStyle: AppTextStyles.withColor(AppTextStyles.buttonMedium, Colors.grey[600]!),
+          hintStyle: TextStyle(fontSize: 15, color: Colors.grey[600]),
           prefixIcon: Icon(
             Icons.search,
             color: Colors.grey[600],

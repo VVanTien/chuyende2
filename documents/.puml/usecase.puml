@@ -1,0 +1,79 @@
+@startuml Finova_Use_Case
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam packageStyle rectangle
+
+left to right direction
+
+actor "Người dùng" as user
+actor "Hệ thống (System/Cron)" as system
+
+rectangle "Hệ thống Finova" {
+    
+    package "Quản lý Tài khoản" {
+        usecase "Đăng ký / Đăng nhập" as UC_auth
+        usecase "Cập nhật hồ sơ & ảnh đại diện" as UC_profile
+        usecase "Đổi mật khẩu" as UC_change_pwd
+    }
+    
+    package "Quản lý Ví" {
+        usecase "Nạp tiền giả lập" as UC_deposit
+        usecase "Rút tiền" as UC_withdraw
+        usecase "Xem lịch sử giao dịch" as UC_tx_history
+    }
+    
+    package "Giao dịch Đầu tư" {
+        usecase "Xem bảng giá & Tìm kiếm tài sản" as UC_search
+        usecase "Xem chi tiết & Biểu đồ lịch sử giá" as UC_asset_detail
+        usecase "Mua tài sản (Cổ phiếu/Crypto...)" as UC_buy
+        usecase "Bán tài sản" as UC_sell
+        usecase "Quản lý danh mục theo dõi (Watchlist)" as UC_watchlist
+    }
+    
+    package "Tiết kiệm & Vay vốn" {
+        usecase "Gửi tiết kiệm (Chọn kỳ hạn/lãi suất)" as UC_savings
+        usecase "Tất toán tiết kiệm (Đúng hạn/Sớm)" as UC_withdraw_savings
+        usecase "Đăng ký khoản vay (EMI)" as UC_loan
+        usecase "Thanh toán khoản vay định kỳ" as UC_repay_loan
+    }
+    
+    package "Tính năng Hệ thống" {
+        usecase "Mô phỏng & Cập nhật giá real-time" as UC_simulate_price
+        usecase "Dọn dẹp lịch sử giá cũ định kỳ" as UC_cleanup
+    }
+}
+
+' User relationships
+user --> UC_auth
+user --> UC_profile
+user --> UC_change_pwd
+
+user --> UC_deposit
+user --> UC_withdraw
+user --> UC_tx_history
+
+user --> UC_search
+user --> UC_asset_detail
+user --> UC_buy
+user --> UC_sell
+user --> UC_watchlist
+
+user --> UC_savings
+user --> UC_withdraw_savings
+user --> UC_loan
+user --> UC_repay_loan
+
+' System relationships
+system --> UC_simulate_price
+system --> UC_cleanup
+
+UC_asset_detail ..> UC_simulate_price : <<include>>
+UC_buy ..> UC_tx_history : <<include>>
+UC_sell ..> UC_tx_history : <<include>>
+UC_deposit ..> UC_tx_history : <<include>>
+UC_withdraw ..> UC_tx_history : <<include>>
+
+@enduml

@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:frontend_flutter/utils/api_client.dart';
+import 'package:frontend_flutter/views/investment_history_screen.dart';
 
 enum TransactionStatus { completed, pending, failed }
 
@@ -38,67 +40,77 @@ class HistoryScreen extends StatefulWidget {
 class _HistoryScreenState extends State<HistoryScreen> {
   TransactionFilter _selected = TransactionFilter.all;
 
-  static const List<HistoryTransaction> _transactions = [
-    HistoryTransaction(
-      icon: Icons.download_rounded,
-      iconColor: Color(0xFF10B981),
-      iconBg: Color(0xFFD1FAE5),
-      title: 'Deposit',
-      subtitle: 'Bank Transfer • 10:45 AM',
-      amount: r'+$2,500.00',
-      isPositive: true,
-      status: TransactionStatus.completed,
-      group: 'TODAY',
-    ),
-    HistoryTransaction(
-      icon: Icons.shopping_cart_outlined,
-      iconColor: Color(0xFF2563EB),
-      iconBg: Color(0xFFEFF6FF),
-      title: 'Buy AAPL',
-      subtitle: 'Investment • 09:12 AM',
-      amount: r'-$450.25',
-      isPositive: false,
-      status: TransactionStatus.completed,
-      group: 'TODAY',
-    ),
-    HistoryTransaction(
-      icon: Icons.upload_rounded,
-      iconColor: Color(0xFFEF4444),
-      iconBg: Color(0xFFFEE2E2),
-      title: 'Withdrawal',
-      subtitle: 'To Bank • 04:30 PM',
-      amount: r'-$1,200.00',
-      isPositive: false,
-      status: TransactionStatus.completed,
-      group: 'YESTERDAY',
-    ),
-    HistoryTransaction(
-      icon: Icons.trending_up,
-      iconColor: Color(0xFF10B981),
-      iconBg: Color(0xFFD1FAE5),
-      title: 'Sell TSLA',
-      subtitle: 'Investment • 11:20 AM',
-      amount: r'+$890.50',
-      isPositive: true,
-      status: TransactionStatus.pending,
-      group: 'YESTERDAY',
-    ),
-    HistoryTransaction(
-      icon: Icons.cancel_outlined,
-      iconColor: Color(0xFFEF4444),
-      iconBg: Color(0xFFFEE2E2),
-      title: 'Buy BTC',
-      subtitle: 'Crypto • May 14',
-      amount: r'-$500.00',
-      isPositive: false,
-      status: TransactionStatus.failed,
-      group: 'MAY 12 - MAY 15',
-    ),
-  ];
+  Future<List<HistoryTransaction>> _fetchTransactions() async {
+    final res = await ApiClient().get('/transactions');
+    final List<dynamic> data = res.data['data'] ?? [];
+    
+    return data.map((item) {
+      final type = (item['type'] as String?)?.toUpperCase() ?? '';
+      final statusStr = (item['status'] as String?)?.toUpperCase() ?? 'PENDING';
+      final amount = (item['total_amount'] as num?)?.toDouble() ?? 0.0;
+      final assetSymbol = item['asset_symbol'] ?? '';
+      final createdAt = DateTime.parse(item['createdAt']).toLocal();
+      
+      IconData icon;
+      Color iconColor;
+      Color iconBg;
+      String title;
+      String subtitle;
+      bool isPositive;
+      
+      if (type == 'DEPOSIT') {
+        icon = Icons.download_rounded;
+        iconColor = const Color(0xFF10B981);
+        iconBg = const Color(0xFFD1FAE5);
+        title = 'Nạp tiền';
+        subtitle = 'Ví tiền • ${createdAt.hour}:${createdAt.minute.toString().padLeft(2, '0')}';
+        isPositive = true;
+      } else if (type == 'WITHDRAW') {
+        icon = Icons.upload_rounded;
+        iconColor = const Color(0xFFEF4444);
+        iconBg = const Color(0xFFFEE2E2);
+        title = 'Rút tiền';
+        subtitle = 'Ví tiền • ${createdAt.hour}:${createdAt.minute.toString().padLeft(2, '0')}';
+        isPositive = false;
+      } else if (type == 'BUY') {
+        icon = Icons.shopping_cart_outlined;
+        iconColor = const Color(0xFF2563EB);
+        iconBg = const Color(0xFFEFF6FF);
+        title = 'Mua $assetSymbol';
+        subtitle = 'Đầu tư • ${createdAt.hour}:${createdAt.minute.toString().padLeft(2, '0')}';
+        isPositive = false; // Tiền ra khỏi ví
+      } else {
+        icon = Icons.trending_up;
+        iconColor = const Color(0xFF10B981);
+        iconBg = const Color(0xFFD1FAE5);
+        title = 'Bán $assetSymbol';
+        subtitle = 'Đầu tư • ${createdAt.hour}:${createdAt.minute.toString().padLeft(2, '0')}';
+        isPositive = true; // Tiền vào ví
+      }
+      
+      TransactionStatus status;
+      if (statusStr == 'COMPLETED') status = TransactionStatus.completed;
+      else if (statusStr == 'FAILED') status = TransactionStatus.failed;
+      else status = TransactionStatus.pending;
+      
+      final String group = "${createdAt.day}/${createdAt.month}/${createdAt.year}";
+
+      return HistoryTransaction(
+        icon: icon,
+        iconColor: iconColor,
+        iconBg: iconBg,
+        title: title,
+        subtitle: subtitle,
+        amount: '${isPositive ? '+' : '-'}\$${amount.toStringAsFixed(2)}',
+        isPositive: isPositive,
+        status: status,
+        group: group,
+      );
+    }).toList();
+  }
 
   @override
   Widget build(BuildContext context) {
-    final groups = _transactions.map((t) => t.group).toSet().toList();
 
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
@@ -128,7 +140,7 @@ class _HistoryScreenState extends State<HistoryScreen> {
                   const Expanded(
                     child: Center(
                       child: Text(
-                        'Transaction History',
+                        'Lịch sử giao dịch',
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -137,10 +149,24 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ),
                   ),
-                  IconButton(
-                    onPressed: () {},
-                    icon: const Icon(Icons.tune,
-                        color: Color(0xFF374151), size: 22),
+                  // ── Stats button ─────────────────────
+                  GestureDetector(
+                    onTap: () => Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                        builder: (_) => const InvestmentHistoryScreen(),
+                      ),
+                    ),
+                    child: Container(
+                      padding: const EdgeInsets.all(8),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF6FF),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: const Color(0xFFBFDBFE)),
+                      ),
+                      child: const Icon(Icons.bar_chart_rounded,
+                          color: Color(0xFF2563EB), size: 18),
+                    ),
                   ),
                 ],
               ),
@@ -191,34 +217,59 @@ class _HistoryScreenState extends State<HistoryScreen> {
 
             // ── Transaction List ─────────────────────────────
             Expanded(
-              child: ListView.builder(
-                padding:
-                    const EdgeInsets.symmetric(vertical: 8),
-                itemCount: groups.length,
-                itemBuilder: (context, groupIndex) {
-                  final group = groups[groupIndex];
-                  final items = _transactions
-                      .where((t) => t.group == group)
-                      .toList();
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
-                        child: Text(
-                          group,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFF9CA3AF),
-                            letterSpacing: 0.5,
+              child: FutureBuilder<List<HistoryTransaction>>(
+                future: _fetchTransactions(),
+                builder: (context, snapshot) {
+                  if (snapshot.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (snapshot.hasError) {
+                    return Center(child: Text('Lỗi: ${snapshot.error}'));
+                  }
+                  
+                  final transactions = snapshot.data ?? [];
+                  if (transactions.isEmpty) {
+                    return const Center(child: Text("Không có giao dịch nào."));
+                  }
+                  
+                  // Filter
+                  final filtered = transactions.where((t) {
+                    if (_selected == TransactionFilter.all) return true;
+                   if (_selected == TransactionFilter.deposits && t.title.contains('Nạp tiền')) return true;
+                    if (_selected == TransactionFilter.withdrawals && t.title.contains('Rút tiền')) return true;
+                    if (_selected == TransactionFilter.investments && (t.title.contains('Mua') || t.title.contains('Bán'))) return true;
+                    return false;
+                  }).toList();
+
+                  final groups = filtered.map((t) => t.group).toSet().toList();
+
+                  return ListView.builder(
+                    padding: const EdgeInsets.symmetric(vertical: 8),
+                    itemCount: groups.length,
+                    itemBuilder: (context, groupIndex) {
+                      final group = groups[groupIndex];
+                      final items = filtered.where((t) => t.group == group).toList();
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+                            child: Text(
+                              group,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF9CA3AF),
+                                letterSpacing: 0.5,
+                              ),
+                            ),
                           ),
-                        ),
-                      ),
-                      ...items.map((t) => _buildItem(t)),
-                    ],
+                          ...items.map((t) => _buildItem(t)),
+                        ],
+                      );
+                    },
                   );
-                },
+                }
               ),
             ),
           ],
@@ -230,13 +281,13 @@ class _HistoryScreenState extends State<HistoryScreen> {
   String _filterLabel(TransactionFilter f) {
     switch (f) {
       case TransactionFilter.all:
-        return 'All';
+        return 'Tất cả';
       case TransactionFilter.deposits:
-        return 'Deposits';
+        return 'Nạp tiền';
       case TransactionFilter.withdrawals:
-        return 'Withdrawals';
+        return 'Rút tiền';
       case TransactionFilter.investments:
-        return 'Investments';
+        return 'Đầu tư';
     }
   }
 
@@ -321,17 +372,17 @@ class _HistoryScreenState extends State<HistoryScreen> {
       case TransactionStatus.completed:
         bg = const Color(0xFFD1FAE5);
         text = const Color(0xFF059669);
-        label = 'COMPLETED';
+        label = 'HOÀN THÀNH';
         break;
       case TransactionStatus.pending:
         bg = const Color(0xFFFEF3C7);
         text = const Color(0xFFD97706);
-        label = 'PENDING';
+        label = 'CHỜ XỬ LÝ';
         break;
       case TransactionStatus.failed:
         bg = const Color(0xFFFEE2E2);
         text = const Color(0xFFDC2626);
-        label = 'FAILED';
+        label = 'THẤT BẠI';
         break;
     }
     return Container(

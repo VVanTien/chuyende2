@@ -1,0 +1,52 @@
+@startuml Finova_UseCase_Trading
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam packageStyle rectangle
+
+left to right direction
+
+actor "Người dùng" as user
+actor "Hệ thống (Cron/Socket)" as system
+
+rectangle "Phân hệ Giao dịch & Danh mục Đầu tư" {
+    usecase "Xem bảng giá tài sản thị trường" as UC_view_market
+    usecase "Tìm kiếm tài sản" as UC_search_assets
+    usecase "Xem chi tiết & Biểu đồ lịch sử giá" as UC_view_details
+    usecase "Thêm vào danh sách theo dõi (Watchlist)" as UC_add_watchlist
+    usecase "Xóa khỏi danh sách theo dõi (Watchlist)" as UC_remove_watchlist
+    
+    usecase "Mua tài sản (Cổ phiếu/Crypto...)" as UC_buy_asset
+    usecase "Bán tài sản" as UC_sell_asset
+    usecase "Xem danh mục đầu tư (Portfolio)" as UC_view_portfolio
+    usecase "Xem hiệu suất đầu tư (PnL)" as UC_view_performance
+    
+    usecase "Kiểm tra số dư ví" as UC_check_balance
+    usecase "Kiểm tra số lượng sở hữu" as UC_check_holdings
+    
+    usecase "Mô phỏng biến động giá tài sản" as UC_simulate_prices
+    usecase "Gửi cập nhật giá thời gian thực" as UC_broadcast_prices
+}
+
+user --> UC_view_market
+user --> UC_search_assets
+user --> UC_view_details
+user --> UC_add_watchlist
+user --> UC_remove_watchlist
+user --> UC_buy_asset
+user --> UC_sell_asset
+user --> UC_view_portfolio
+user --> UC_view_performance
+
+system --> UC_simulate_prices
+system --> UC_broadcast_prices
+
+' Relationships
+UC_view_details ..> UC_broadcast_prices : <<include>>
+UC_buy_asset ..> UC_check_balance : <<include>>
+UC_sell_asset ..> UC_check_holdings : <<include>>
+UC_view_portfolio <.. UC_view_performance : <<extend>>
+
+@enduml

@@ -1,7 +1,12 @@
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import 'package:frontend_flutter/utils/api_client.dart';
+import 'package:frontend_flutter/utils/image_picker_helper.dart';
 
 class EditProfileScreen extends StatefulWidget {
-  const EditProfileScreen({super.key});
+  final Map<String, dynamic>? profile;
+  const EditProfileScreen({super.key, this.profile});
 
   @override
   State<EditProfileScreen> createState() => _EditProfileScreenState();
@@ -9,23 +14,120 @@ class EditProfileScreen extends StatefulWidget {
 
 class _EditProfileScreenState extends State<EditProfileScreen> {
   final _formKey = GlobalKey<FormState>();
-  final _nameController = TextEditingController(text: 'Alex Morgan');
-  final _emailController =
-      TextEditingController(text: 'alex.morgan@example.com');
-  final _phoneController = TextEditingController(text: '+1 234 567 890');
-  final _locationController = TextEditingController(text: 'New York, USA');
+  late TextEditingController _nameController;
+  late TextEditingController _phoneController;
+  late TextEditingController _locationController;
+
+  bool _isSaving = false;
+  bool _isUploadingAvatar = false;
+  String? _avatarUrl; // URL hiện tại từ server
+  Uint8List? _previewBytes; // bytes preview tạm trước khi upload
+
+  @override
+  void initState() {
+    super.initState();
+    final p = widget.profile;
+    _nameController = TextEditingController(text: p?['name'] ?? '');
+    _phoneController = TextEditingController(text: p?['phone'] ?? '');
+    _locationController = TextEditingController(text: p?['location'] ?? '');
+    _avatarUrl = p?['avatar'] as String?;
+  }
 
   @override
   void dispose() {
     _nameController.dispose();
-    _emailController.dispose();
     _phoneController.dispose();
     _locationController.dispose();
     super.dispose();
   }
 
+  // ── Chọn & upload ảnh ────────────────────────────────────────
+  Future<void> _pickAndUploadAvatar() async {
+    // pickImageBytes() tự chọn đúng implementation:
+    //   - Web  → dart:html FileUploadInputElement (gắn vào DOM, không bị block)
+    //   - Mobile/Desktop → file_picker package
+    final (:bytes, :name) = await pickImageBytes();
+    if (bytes == null || name == null) return;
+
+    setState(() {
+      _previewBytes = bytes;
+      _isUploadingAvatar = true;
+    });
+
+    try {
+      final formData = FormData.fromMap({
+        'avatar': MultipartFile.fromBytes(bytes, filename: name),
+      });
+
+      final res = await ApiClient().dio.post('/user/avatar', data: formData);
+
+      setState(() {
+        _avatarUrl = res.data['data']['avatar'];
+        _isUploadingAvatar = false;
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Ảnh đại diện đã được cập nhật!'),
+            backgroundColor: Color(0xFF10B981),
+          ),
+        );
+      }
+    } catch (e) {
+      setState(() => _isUploadingAvatar = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Lỗi upload ảnh: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  // ── Lưu thông tin profile ─────────────────────────────────────
+  Future<void> _save() async {
+    if (!_formKey.currentState!.validate()) return;
+    setState(() => _isSaving = true);
+
+    try {
+      await ApiClient().put('/user/profile', data: {
+        'name': _nameController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'location': _locationController.text.trim(),
+      });
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Cập nhật thông tin thành công!'),
+            backgroundColor: Color(0xFF10B981),
+          ),
+        );
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Lỗi: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final String fullAvatarUrl = (_avatarUrl != null && _avatarUrl!.isNotEmpty)
+        ? '${ApiClient.baseUrl.replaceAll('/api', '')}$_avatarUrl'
+        : '';
+
     return Scaffold(
       backgroundColor: const Color(0xFFF9FAFB),
       body: SafeArea(
@@ -45,7 +147,8 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       decoration: BoxDecoration(
                         color: const Color(0xFFF9FAFB),
                         shape: BoxShape.circle,
-                        border: Border.all(color: const Color(0xFFF3F4F6)),
+                        border:
+                            Border.all(color: const Color(0xFFF3F4F6)),
                       ),
                       child: const Icon(Icons.arrow_back,
                           color: Color(0xFF374151), size: 18),
@@ -54,7 +157,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                   const Expanded(
                     child: Center(
                       child: Text(
-                        'Edit Profile',
+                        'Chỉnh sửa hồ sơ',
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -63,7 +166,6 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                       ),
                     ),
                   ),
-                  // Spacer to keep title centered
                   const SizedBox(width: 40),
                 ],
               ),
@@ -79,29 +181,49 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                     children: [
                       const SizedBox(height: 8),
 
-                      // ── Avatar picker ─────────────────────
+                      // ── Avatar picker ──────────────────────
                       Stack(
                         children: [
                           CircleAvatar(
                             radius: 52,
                             backgroundColor: const Color(0xFFE5E7EB),
-                            child: const Icon(Icons.person,
-                                color: Color(0xFF9CA3AF), size: 56),
+                            backgroundImage: _previewBytes != null
+                                ? MemoryImage(_previewBytes!)
+                                : (fullAvatarUrl.isNotEmpty
+                                    ? NetworkImage(fullAvatarUrl)
+                                        as ImageProvider
+                                    : null),
+                            child: (_previewBytes == null &&
+                                    fullAvatarUrl.isEmpty)
+                                ? const Icon(Icons.person,
+                                    color: Color(0xFF9CA3AF), size: 56)
+                                : null,
                           ),
+                          if (_isUploadingAvatar)
+                            Positioned.fill(
+                              child: Container(
+                                decoration: const BoxDecoration(
+                                    color: Colors.black38,
+                                    shape: BoxShape.circle),
+                                child: const Center(
+                                  child: CircularProgressIndicator(
+                                      color: Colors.white, strokeWidth: 2),
+                                ),
+                              ),
+                            ),
                           Positioned(
                             bottom: 0,
                             right: 0,
                             child: GestureDetector(
-                              onTap: () {
-                                // TODO: pick image
-                              },
+                              onTap:
+                                  _isUploadingAvatar ? null : _pickAndUploadAvatar,
                               child: Container(
                                 padding: const EdgeInsets.all(8),
                                 decoration: BoxDecoration(
                                   color: const Color(0xFF2563EB),
                                   shape: BoxShape.circle,
-                                  border:
-                                      Border.all(color: Colors.white, width: 2),
+                                  border: Border.all(
+                                      color: Colors.white, width: 2),
                                 ),
                                 child: const Icon(Icons.camera_alt,
                                     color: Colors.white, size: 16),
@@ -113,9 +235,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                       const SizedBox(height: 6),
                       GestureDetector(
-                        onTap: () {},
+                        onTap:
+                            _isUploadingAvatar ? null : _pickAndUploadAvatar,
                         child: const Text(
-                          'Change Photo',
+                          'Đổi ảnh đại diện',
                           style: TextStyle(
                             fontSize: 13,
                             fontWeight: FontWeight.w600,
@@ -126,70 +249,66 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
 
                       const SizedBox(height: 28),
 
-                      // ── Form fields ───────────────────────
-                      _buildSection('PERSONAL INFORMATION', [
+                      // ── Form fields ────────────────────────
+                      _buildSection('THÔNG TIN CÁ NHÂN', [
                         _buildField(
-                          label: 'Full Name',
+                          label: 'Họ và tên',
                           controller: _nameController,
                           icon: Icons.person_outline,
-                          hint: 'Enter your full name',
+                          hint: 'Nhập họ và tên đầy đủ',
                         ),
                         const SizedBox(height: 16),
                         _buildField(
-                          label: 'Email Address',
-                          controller: _emailController,
-                          icon: Icons.email_outlined,
-                          hint: 'Enter your email',
-                          keyboardType: TextInputType.emailAddress,
-                        ),
-                        const SizedBox(height: 16),
-                        _buildField(
-                          label: 'Phone Number',
+                          label: 'Số điện thoại',
                           controller: _phoneController,
                           icon: Icons.phone_outlined,
-                          hint: 'Enter your phone number',
+                          hint: 'Nhập số điện thoại',
                           keyboardType: TextInputType.phone,
                         ),
                         const SizedBox(height: 16),
                         _buildField(
-                          label: 'Location',
+                          label: 'Địa chỉ',
                           controller: _locationController,
                           icon: Icons.location_on_outlined,
-                          hint: 'Enter your location',
+                          hint: 'Nhập địa chỉ của bạn',
                         ),
                       ]),
 
                       const SizedBox(height: 32),
 
-                      // ── Save Button ───────────────────────
+                      // ── Save Button ────────────────────────
                       SizedBox(
                         width: double.infinity,
                         child: ElevatedButton(
-                          onPressed: () {
-                            if (_formKey.currentState!.validate()) {
-                              Navigator.pop(context);
-                            }
-                          },
-                          child: const Text('Save Changes'),
+                          onPressed: _isSaving ? null : _save,
+                          child: _isSaving
+                              ? const SizedBox(
+                                  height: 20,
+                                  width: 20,
+                                  child: CircularProgressIndicator(
+                                      color: Colors.white, strokeWidth: 2),
+                                )
+                              : const Text('Lưu thay đổi'),
                         ),
                       ),
 
                       const SizedBox(height: 12),
 
-                      // ── Cancel Button ─────────────────────
                       SizedBox(
                         width: double.infinity,
                         child: OutlinedButton(
                           onPressed: () => Navigator.pop(context),
                           style: OutlinedButton.styleFrom(
-                            padding: const EdgeInsets.symmetric(vertical: 16),
-                            side: const BorderSide(color: Color(0xFFE5E7EB)),
+                            padding:
+                                const EdgeInsets.symmetric(vertical: 16),
+                            side: const BorderSide(
+                                color: Color(0xFFE5E7EB)),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(12),
                             ),
                           ),
                           child: const Text(
-                            'Cancel',
+                            'Hủy bỏ',
                             style: TextStyle(
                               color: Color(0xFF374151),
                               fontWeight: FontWeight.w600,
@@ -271,10 +390,11 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
           controller: controller,
           keyboardType: keyboardType,
           validator: (v) =>
-              v == null || v.isEmpty ? 'This field is required' : null,
+              v == null || v.isEmpty ? 'Trường này là bắt buộc' : null,
           decoration: InputDecoration(
             hintText: hint,
-            prefixIcon: Icon(icon, color: const Color(0xFF9CA3AF), size: 20),
+            prefixIcon:
+                Icon(icon, color: const Color(0xFF9CA3AF), size: 20),
           ),
         ),
       ],

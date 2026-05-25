@@ -1,0 +1,58 @@
+@startuml Finova_UseCase_Savings_Loan
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam packageStyle rectangle
+
+left to right direction
+
+actor "Người dùng" as user
+
+rectangle "Phân hệ Tiết kiệm & Vay vốn" {
+    package "Tiết kiệm (Savings)" {
+        usecase "Xem danh sách gói tiết kiệm" as UC_view_savings
+        usecase "Tạo kế hoạch gửi tiết kiệm mới" as UC_create_savings
+        usecase "Tất toán tiết kiệm đúng hạn" as UC_withdraw_maturity
+        usecase "Tất toán tiết kiệm trước hạn" as UC_withdraw_early
+    }
+    
+    package "Vay vốn (Loans)" {
+        usecase "Xem danh sách khoản vay" as UC_view_loans
+        usecase "Đăng ký khoản vay mới (EMI)" as UC_create_loan
+        usecase "Thanh toán khoản vay định kỳ" as UC_repay_monthly
+        usecase "Tất toán khoản vay trước hạn" as UC_repay_all
+    }
+    
+    usecase "Tính toán lãi suất & Ngày đáo hạn" as UC_calc_interest
+    usecase "Khấu trừ/Giải ngân tiền từ Ví" as UC_wallet_trans
+    usecase "Áp phí phạt tất toán sớm/trước hạn" as UC_apply_penalties
+}
+
+user --> UC_view_savings
+user --> UC_create_savings
+user --> UC_withdraw_maturity
+user --> UC_withdraw_early
+
+user --> UC_view_loans
+user --> UC_create_loan
+user --> UC_repay_monthly
+user --> UC_repay_all
+
+' Relationships
+UC_create_savings ..> UC_calc_interest : <<include>>
+UC_create_savings ..> UC_wallet_trans : <<include>>
+
+UC_withdraw_early ..> UC_apply_penalties : <<include>>
+UC_withdraw_early ..> UC_wallet_trans : <<include>>
+UC_withdraw_maturity ..> UC_wallet_trans : <<include>>
+
+UC_create_loan ..> UC_calc_interest : <<include>>
+UC_create_loan ..> UC_wallet_trans : <<include>>
+
+UC_repay_monthly ..> UC_wallet_trans : <<include>>
+UC_repay_all ..> UC_apply_penalties : <<include>>
+UC_repay_all ..> UC_wallet_trans : <<include>>
+
+@enduml

@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:frontend_flutter/views/home_screen.dart';
-import 'package:frontend_flutter/views/portfolio_screen.dart';
-import 'package:frontend_flutter/views/setting_screen.dart';
+import 'package:frontend_flutter/views/profile_screen.dart';
 import 'package:frontend_flutter/views/search_screen.dart';
-import 'package:frontend_flutter/views/watchlist_screen.dart';
+import 'package:frontend_flutter/views/savings_screen.dart';
+import 'package:frontend_flutter/views/loan_screen.dart';
 
 class MainScreen extends StatefulWidget {
   const MainScreen({super.key});
@@ -17,10 +17,10 @@ class _MainScreenState extends State<MainScreen> {
 
   List<Widget> get _pages => [
         HomeScreen(navigateToPortfolio: _navigateBottomBar),
-        const PortfolioScreen(),
+        const LoanScreen(),
         const SearchScreen(),
-        const WatchlistScreen(),
-        const ProfileScreen(),
+        const SavingsScreen(),
+        const PersonalDetailsScreen(),
       ];
 
   void _navigateBottomBar(int index) {
@@ -68,27 +68,27 @@ class _MainScreenState extends State<MainScreen> {
             BottomNavigationBarItem(
               icon: Icon(Icons.home_outlined),
               activeIcon: Icon(Icons.home_rounded),
-              label: 'Home',
+              label: 'Trang chủ',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.pie_chart_outline),
-              activeIcon: Icon(Icons.pie_chart_rounded),
-              label: 'Portfolio',
+              icon: Icon(Icons.credit_score_outlined),
+              activeIcon: Icon(Icons.credit_score_rounded),
+              label: 'Vay vốn',
             ),
             BottomNavigationBarItem(
               icon: Icon(Icons.search_outlined),
               activeIcon: Icon(Icons.search_rounded),
-              label: 'Search',
+              label: 'Tìm kiếm',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.star_outline_rounded),
-              activeIcon: Icon(Icons.star_rounded),
-              label: 'Watchlist',
+              icon: Icon(Icons.savings_outlined),
+              activeIcon: Icon(Icons.savings_rounded),
+              label: 'Tiết kiệm',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.settings_outlined),
-              activeIcon: Icon(Icons.settings_rounded),
-              label: 'Setting',
+              icon: Icon(Icons.person_outline_rounded),
+              activeIcon: Icon(Icons.person_rounded),
+              label: 'Hồ sơ',
             ),
           ],
         ),

@@ -1,0 +1,52 @@
+@startuml Finova_System_Architecture
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 12
+skinparam packageBorderColor #B0BEC5
+skinparam packageBackgroundColor #FFFFFF
+skinparam componentBorderColor #78909C
+skinparam componentBackgroundColor #E3F2FD
+skinparam databaseBorderColor #78909C
+skinparam databaseBackgroundColor #FFF3E0
+skinparam nodeBorderColor #78909C
+skinparam nodeBackgroundColor #E8F5E9
+skinparam arrowColor #546E7A
+skinparam arrowThickness 2
+skinparam noteBorderColor #90A4AE
+skinparam noteBackgroundColor #FFFDE7
+
+title <b>Sơ đồ kiến trúc triển khai hệ thống Finova</b>\nỨng dụng Quản lý Đầu tư Cá nhân
+
+package "CLIENT (Flutter)" as client #E8EAF6 {
+    component "Views\n(24 screens)" as views
+    component "Utils\n- ApiClient\n- Socket Service" as utils
+    component "Widget Components\n- CustomCard\n- CustomChart\n- CustomSearchBar\n- CustomTextField" as widgets
+    component "Dio HTTP Client + Socket.io\n(REST API + WebSocket)" as network_client
+    
+    views -down-> network_client
+    utils -down-> network_client
+}
+
+package "SERVER (Node.js)" as server #E8F5E9 {
+    component "Routes\n- auth\n- user\n- market\n- transaction\n- savings\n- loan" as routes
+    component "Controllers\n- auth\n- user\n- market\n- transaction\n- savings\n- loan" as controllers
+    component "Middleware\n- auth (JWT)\n- upload (Multer)" as middleware
+    
+    component "Models (Mongoose ODM)\nUser | Asset | Transaction | Portfolio\nSavingsPlan | Loan | PriceHistory | Watchlist" as models
+    
+    component "Socket.io Server + Cron Jobs\n(Price Simulation)" as realtime
+    
+    routes -down-> models
+    controllers -down-> models
+    middleware -down-> models
+}
+
+database "MongoDB Atlas\n(Cloud Database)" as mongodb #FFF3E0
+
+network_client -down-> routes : "HTTP (REST) + WebSocket"
+models -down-> realtime
+realtime -down-> mongodb
+
+@enduml

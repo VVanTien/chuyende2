@@ -1,0 +1,126 @@
+@startuml Finova_ERD
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam linetype ortho
+
+' Entity Definition
+entity "User" as user {
+    * _id : ObjectId <<PK>>
+    --
+    * email : String <<unique>>
+    * password : String
+    * name : String
+    phone : String
+    location : String
+    avatar : String
+    * balance : Decimal
+    * invested : Decimal
+    * profit : Decimal
+    * isActive : Boolean
+    createdAt : Date
+    updatedAt : Date
+}
+
+entity "Asset" as asset {
+    * _id : ObjectId <<PK>>
+    --
+    * symbol : String <<unique>>
+    * name : String
+    * type : String (Stock|Crypto|ETF|Commodity)
+    * current_price : Decimal
+    change_percent : Decimal
+    market_cap : Decimal
+    volume : Decimal
+    high_52w : Decimal
+    low_52w : Decimal
+    description : String
+}
+
+entity "Transaction" as transaction {
+    * _id : ObjectId <<PK>>
+    --
+    * user_id : ObjectId <<FK>>
+    * type : String (BUY|SELL|DEPOSIT|WITHDRAW)
+    asset_symbol : String <<FK>>
+    * quantity : Decimal
+    * price : Decimal
+    * total_amount : Decimal
+    * fee : Decimal
+    * status : String
+    createdAt : Date
+}
+
+entity "Portfolio" as portfolio {
+    * _id : ObjectId <<PK>>
+    --
+    * user_id : ObjectId <<FK>>
+    * symbol : String <<FK>>
+    * quantity : Decimal
+    * avg_price : Decimal
+    * total_invested : Decimal
+    updatedAt : Date
+}
+
+entity "SavingsPlan" as savings_plan {
+    * _id : ObjectId <<PK>>
+    --
+    * user_id : ObjectId <<FK>>
+    * name : String
+    * principal : Decimal
+    * interest_rate : Decimal
+    * term_months : Integer
+    * interest_type : String (simple|compound)
+    * start_date : Date
+    * maturity_date : Date
+    * status : String (ACTIVE|WITHDRAWN)
+    total_interest : Decimal
+    total_payout : Decimal
+}
+
+entity "Loan" as loan {
+    * _id : ObjectId <<PK>>
+    --
+    * user_id : ObjectId <<FK>>
+    * purpose : String
+    * principal : Decimal
+    * interest_rate : Decimal
+    * term_months : Integer
+    * monthly_payment : Decimal
+    * total_repayment : Decimal
+    * amount_paid : Decimal
+    * remaining : Decimal
+    * status : String (ACTIVE|PAID_OFF)
+}
+
+entity "PriceHistory" as price_history {
+    * _id : ObjectId <<PK>>
+    --
+    * asset_symbol : String <<FK>>
+    * price : Decimal
+    * timestamp : Date
+    * type : String (1H|1D|1W|1M)
+}
+
+entity "Watchlist" as watchlist {
+    * _id : ObjectId <<PK>>
+    --
+    * user_id : ObjectId <<FK>>
+    * asset_symbol : String <<FK>>
+}
+
+' Relationships
+user ||--o{ transaction : "performs"
+user ||--o{ portfolio : "owns"
+user ||--o{ savings_plan : "invests in"
+user ||--o{ loan : "borrows"
+user ||--o{ watchlist : "subscribes to"
+
+asset ||--o{ transaction : "involved in"
+asset ||--o{ portfolio : "held in"
+asset ||--o{ price_history : "records price"
+asset ||--o{ watchlist : "watched in"
+
+@enduml

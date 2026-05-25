@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:frontend_flutter/utils/api_client.dart';
+import 'package:frontend_flutter/utils/socket_service.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:frontend_flutter/views/forgot_password_screen.dart';
 import 'package:frontend_flutter/views/main_screen.dart';
 import 'package:frontend_flutter/views/register_screen.dart';
@@ -52,7 +55,7 @@ class LoginScreen extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               const Text(
-                'Grow your wealth smartly',
+                'Phát triển tài sản của bạn thông minh hơn',
                 style: TextStyle(
                   fontSize: 14,
                   color: Color(0xFF9CA3AF),
@@ -62,7 +65,6 @@ class LoginScreen extends StatelessWidget {
 
               const SizedBox(height: 40),
 
-              // ── Email Field ───────────────────────────────
               Align(
                 alignment: Alignment.centerLeft,
                 child: const Text(
@@ -91,7 +93,7 @@ class LoginScreen extends StatelessWidget {
               Align(
                 alignment: Alignment.centerLeft,
                 child: const Text(
-                  'Password',
+                  'Mật khẩu',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -120,7 +122,7 @@ class LoginScreen extends StatelessWidget {
                         builder: (context) => ForgotPasswordScreen()),
                   ),
                   child: const Text(
-                    'Forgot password?',
+                    'Quên mật khẩu?',
                     style: TextStyle(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
@@ -136,12 +138,47 @@ class LoginScreen extends StatelessWidget {
               SizedBox(
                 width: double.infinity,
                 child: ElevatedButton(
-                  onPressed: () => Navigator.pushReplacement(
-                    context,
-                    MaterialPageRoute(
-                        builder: (context) => const MainScreen()),
-                  ),
-                  child: const Text('Log In'),
+                  onPressed: () async {
+                    // Hiển thị loading nhẹ hoặc disable nút ở thực tế (ở đây ta cứ gọi API cho đơn giản)
+                    try {
+                      final response = await ApiClient().post('/auth/login', data: {
+                        "email": _emailController.text,
+                        "password": _passwordController.text,
+                      });
+                      
+                      if (response.statusCode == 200) {
+                        // 1. Lấy token từ BE
+                        final token = response.data['token'];
+                        
+                        // 2. Lưu vào local storage
+                        final prefs = await SharedPreferences.getInstance();
+                        await prefs.setString('auth_token', token);
+
+                        // 3. Kết nối Socket.io real-time
+                        await SocketService().connect(ApiClient.baseUrl);
+
+                        // 4. Chuyển màn hình
+                        if (context.mounted) {
+                          Navigator.pushReplacement(
+                            context,
+                            MaterialPageRoute(builder: (context) => const MainScreen()),
+                          );
+                        }
+                      }
+                    } catch (e) {
+                      // Bắt lỗi khi sai tài khoản/mật khẩu
+                      print(e);
+                      if (context.mounted) {
+                        ScaffoldMessenger.of(context).showSnackBar(
+                          const SnackBar(
+                            content: Text('Sai email hoặc mật khẩu!'),
+                            backgroundColor: Colors.red,
+                          ),
+                        );
+                      }
+                    }
+                  },
+                  child: const Text('Đăng nhập'),
                 ),
               ),
 
@@ -152,7 +189,7 @@ class LoginScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Text(
-                    "Don't have an account? ",
+                    "Bạn chưa có tài khoản? ",
                     style: TextStyle(
                       fontSize: 14,
                       color: Color(0xFF6B7280),
@@ -165,7 +202,7 @@ class LoginScreen extends StatelessWidget {
                           builder: (context) => RegisterScreen()),
                     ),
                     child: const Text(
-                      'Register',
+                      'Đăng ký',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,

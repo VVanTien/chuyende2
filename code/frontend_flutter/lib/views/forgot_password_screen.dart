@@ -51,7 +51,7 @@ class ForgotPasswordScreen extends StatelessWidget {
 
               // ── Title ─────────────────────────────────────
               const Text(
-                'Forgot Password',
+                'Quên mật khẩu',
                 style: TextStyle(
                   fontSize: 24,
                   fontWeight: FontWeight.w900,
@@ -60,7 +60,7 @@ class ForgotPasswordScreen extends StatelessWidget {
               ),
               const SizedBox(height: 10),
               const Text(
-                "Enter your email address below and\nwe'll send you a link to reset your\npassword.",
+                "Nhập địa chỉ email của bạn bên dưới và\nchúng tôi sẽ gửi cho bạn liên kết để đặt\nlại mật khẩu.",
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: 14,
@@ -72,10 +72,10 @@ class ForgotPasswordScreen extends StatelessWidget {
               const SizedBox(height: 36),
 
               // ── Email Label ───────────────────────────────
-              Align(
+              const Align(
                 alignment: Alignment.centerLeft,
-                child: const Text(
-                  'Email Address',
+                child: Text(
+                  'Địa chỉ Email',
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
@@ -103,7 +103,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                   onPressed: () {
                     // TODO: call API send reset link
                   },
-                  child: const Text('Send Reset Link'),
+                  child: const Text('Gửi liên kết đặt lại'),
                 ),
               ),
 
@@ -114,7 +114,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   const Text(
-                    'Remember your password? ',
+                    'Bạn đã nhớ mật khẩu? ',
                     style: TextStyle(
                       fontSize: 14,
                       color: Color(0xFF6B7280),
@@ -126,7 +126,7 @@ class ForgotPasswordScreen extends StatelessWidget {
                       MaterialPageRoute(builder: (context) => LoginScreen()),
                     ),
                     child: const Text(
-                      'Back to Login',
+                      'Về trang đăng nhập',
                       style: TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.bold,

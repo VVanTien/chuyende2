@@ -1,0 +1,52 @@
+@startuml Finova_UseCase_Auth_Wallet
+skinparam backgroundColor #FEFEFE
+skinparam defaultFontName "Segoe UI"
+skinparam defaultFontSize 13
+skinparam shadowing false
+skinparam roundcorner 8
+skinparam packageStyle rectangle
+
+left to right direction
+
+actor "Người dùng" as user
+
+rectangle "Phân hệ Quản lý Tài khoản & Ví" {
+    usecase "Đăng ký tài khoản" as UC_register
+    usecase "Đăng nhập" as UC_login
+    usecase "Quên mật khẩu" as UC_forgot_pwd
+    usecase "Xem hồ sơ cá nhân" as UC_view_profile
+    usecase "Cập nhật thông tin hồ sơ" as UC_update_profile
+    usecase "Tải lên ảnh đại diện" as UC_upload_avatar
+    usecase "Đổi mật khẩu" as UC_change_pwd
+    
+    usecase "Nạp tiền vào ví" as UC_deposit
+    usecase "Rút tiền từ ví" as UC_withdraw
+    usecase "Xem lịch sử giao dịch ví" as UC_tx_history
+    
+    usecase "Xác thực JWT Token" as UC_jwt_auth
+}
+
+user --> UC_register
+user --> UC_login
+user --> UC_forgot_pwd
+user --> UC_view_profile
+user --> UC_update_profile
+user --> UC_upload_avatar
+user --> UC_change_pwd
+
+user --> UC_deposit
+user --> UC_withdraw
+user --> UC_tx_history
+
+' Includes & Extends
+UC_view_profile <.. UC_update_profile : <<extend>>
+UC_view_profile <.. UC_upload_avatar : <<extend>>
+
+UC_update_profile ..> UC_jwt_auth : <<include>>
+UC_upload_avatar ..> UC_jwt_auth : <<include>>
+UC_change_pwd ..> UC_jwt_auth : <<include>>
+UC_deposit ..> UC_jwt_auth : <<include>>
+UC_withdraw ..> UC_jwt_auth : <<include>>
+UC_tx_history ..> UC_jwt_auth : <<include>>
+
+@enduml

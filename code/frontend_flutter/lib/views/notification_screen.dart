@@ -28,36 +28,36 @@ class NotificationScreen extends StatelessWidget {
   static const List<AppNotification> _notifications = [
     AppNotification(
       type: NotificationType.alert,
-      title: 'Market Alert',
-      body: 'AAPL is up 2.4% today. Check your portfolio to see recent gains.',
-      time: '09:41 AM',
-      group: 'Today',
-      actions: ['INVEST', 'DISMISS'],
+      title: 'Cảnh báo thị trường',
+      body: 'AAPL tăng 2,4% hôm nay. Kiểm tra danh mục của bạn để xem lượi nhuận gần đây.',
+      time: '09:41',
+      group: 'Hôm nay',
+      actions: ['ĐẦU TƯ', 'Bỏ QUA'],
     ),
     AppNotification(
       type: NotificationType.info,
-      title: 'Deposit Confirmed',
-      body: r'Deposit of $500.00 confirmed. Funds are now available for trading.',
-      time: '41 min ago',
-      group: 'Today',
+      title: 'Nạp tiền thành công',
+      body: r'Nạp $500.00 thành công. Số tiền đã sẵn sàng để giao dịch.',
+      time: '41 phút trước',
+      group: 'Hôm nay',
       isRead: true,
     ),
     AppNotification(
       type: NotificationType.info,
-      title: 'Sector News',
+      title: 'Tin tức ngành',
       body:
-          'Tech sector shows strong resistance today. Analyst reports suggest sustained growth through Q3.',
-      time: 'Yesterday',
-      group: 'This Week',
+          'Ngành công nghệ cho thấy sức bền vững mạnh mẽ hôm nay. Báo cáo phân tích viên chỉ ra sự tăng trưởng bền vững trong quý 3.',
+      time: 'Hôm qua',
+      group: 'Tuần này',
       isRead: true,
     ),
     AppNotification(
       type: NotificationType.security,
-      title: 'Security Update',
+      title: 'Cập nhật bảo mật',
       body:
-          "New login from a recognized device. If this wasn't you, please secure your account immediately.",
-      time: '1:00 AM',
-      group: 'This Week',
+          "Phát hiện đăng nhập mới từ thiết bị đã nhận. Nếu không phải bạn, hãy bảo mật tài khoản ngay.",
+      time: '1:00 SA',
+      group: 'Tuần này',
       isRead: true,
     ),
   ];
@@ -94,7 +94,7 @@ class NotificationScreen extends StatelessWidget {
                   const Expanded(
                     child: Center(
                       child: Text(
-                        'Notifications',
+                        'Thông báo',
                         style: TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.w800,
@@ -148,7 +148,7 @@ class NotificationScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(20),
                             ),
                             child: const Text(
-                              'WEEKLY SUMMARY',
+                              'TÓM TẮt TUẦN',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
@@ -159,7 +159,7 @@ class NotificationScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 10),
                           const Text(
-                            'Your portfolio is up\n4.8% this week.',
+                            'Danh mục của bạn tăng\n4,8% tuần này.',
                             style: TextStyle(
                               fontSize: 20,
                               fontWeight: FontWeight.w900,
@@ -184,7 +184,7 @@ class NotificationScreen extends StatelessWidget {
                                       color: Colors.white, size: 14),
                                   SizedBox(width: 6),
                                   Text(
-                                    'View Analysis',
+                                    'Xem phân tích',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -227,7 +227,7 @@ class NotificationScreen extends StatelessWidget {
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: const Text(
-                              'UNREAD',
+                              'CHƯА ĐỌC',
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w800,
@@ -247,7 +247,7 @@ class NotificationScreen extends StatelessWidget {
                           ),
                           const SizedBox(width: 6),
                           const Text(
-                            'Pending alerts',
+                            'Cảnh báo chưa xử lý',
                             style: TextStyle(
                               fontSize: 13,
                               color: Color(0xFF9CA3AF),
@@ -279,11 +279,11 @@ class NotificationScreen extends StatelessWidget {
                                   color: Color(0xFF374151),
                                 ),
                               ),
-                              if (group == 'Today')
+                              if (group == 'Hôm nay')
                                 GestureDetector(
                                   onTap: () {},
                                   child: const Text(
-                                    'Mark all as read',
+                                    'Đánh dấu tất cả đã đọc',
                                     style: TextStyle(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -327,7 +327,7 @@ class NotificationScreen extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  'EDITORIAL INSIGHT',
+                                  'PHÂN TÍCH BIÊN TẬP',
                                   style: TextStyle(
                                     fontSize: 10,
                                     fontWeight: FontWeight.w700,
@@ -337,7 +337,7 @@ class NotificationScreen extends StatelessWidget {
                                 ),
                                 SizedBox(height: 4),
                                 Text(
-                                  'Navigating the 2024 Bull Market: A Lumina Finance Strategy Guide',
+                                  'Điều hướng thị trường tăng 2024: Hướng dẫn chiến lược của Lumina Finance',
                                   style: TextStyle(
                                     fontSize: 13,
                                     fontWeight: FontWeight.w700,

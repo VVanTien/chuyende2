@@ -1,4 +1,3 @@
-import 'package:frontend_flutter/utils/app_textstyles.dart';
 import 'package:flutter/material.dart';
 
 
@@ -40,11 +39,11 @@ class _CustomTextfieldState extends State<CustomTextfield> {
       keyboardType: widget.keyboardType,
       validator: widget.validator,
       onChanged: widget.onChanged,
-      style: AppTextStyles.withColor(AppTextStyles.bodyMedium, Theme.of(context).textTheme.bodyLarge!.color!),
+      style: TextStyle(fontSize: 15, color: Theme.of(context).textTheme.bodyLarge?.color ?? Colors.black),
       decoration: InputDecoration(
         labelText: widget.label,
-        labelStyle: AppTextStyles.withColor(AppTextStyles.bodyMedium, isDark ? Colors.grey[400]! : Colors.grey[600]!),
-        prefixIcon: Icon(widget.prefixIcon, color: isDark ? Colors.grey[400]! : Colors.grey[600]!),
+        labelStyle: TextStyle(fontSize: 14, color: isDark ? Colors.grey[400] : Colors.grey[600]),
+        prefixIcon: Icon(widget.prefixIcon, color: isDark ? Colors.grey[400] : Colors.grey[600]),
         suffixIcon: widget.isPassword ? IconButton(
             onPressed: () {
               setState(() {
